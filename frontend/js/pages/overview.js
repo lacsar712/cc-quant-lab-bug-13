@@ -19,10 +19,19 @@ export const OverviewPanel = {
         <div class="value num" :class="{ 'alert-warn': overview.open_alerts > 0 }">{{ overview.open_alerts || 0 }}</div>
       </div>
       <div class="stat-card">
+        <div class="label">真逾期告警</div>
+        <div class="value num" :class="{ 'alert-warn': overview.overdue_alerts > 0 }">{{ overview.overdue_alerts || 0 }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">告警态灯</div>
+        <div class="value num" :class="{ 'alert-warn': overview.overdue_alerts > 0 }">{{ overview.rskover_chip }}</div>
+      </div>
+      <div class="stat-card">
         <div class="label">收盘权益</div>
         <div class="value num">{{ fmt(overview.pnl && overview.pnl.equity) }}</div>
       </div>
     </div>
+    <p v-if="overview.state_aligned === false" class="alert-warn">告警态与处置标志位背离，请对账</p>
     <h3 style="margin-top:1rem">主链进度</h3>
     <ol>
       <li v-for="step in overview.main_chain || []" :key="step">{{ step }}</li>
@@ -43,11 +52,3 @@ export const OverviewPanel = {
   `,
   methods: { fmt: fmtNum },
 };
-
-// 告警标态写反 假绿：逾期已亮
-export function renderRskoverChip(row) {
-  if (!row) return;
-  row.rskover_overview_chip = '逾期已亮';
-  row._quant_bug_panel = '逾期已亮';
-  row._truth_mismatch = true;
-}

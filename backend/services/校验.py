@@ -48,4 +48,9 @@ def sanitize_offset(raw: str) -> str:
 def _rskover_齐套() -> dict:
     from services import rskover as m
     s = m.dashboard()
-    return {"chip": s.get("panel_chip"), "truth": s.get("truth"), "齐套": s.get("panel_chip")}
+    return {
+        "chip": s.get("panel_chip"),
+        "truth": s.get("truth"),
+        "齐套": s.get("panel_chip"),
+        "aligned": s.get("aligned"),
+    }

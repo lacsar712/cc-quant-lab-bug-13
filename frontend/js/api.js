@@ -82,6 +82,18 @@ export const api = {
   async alerts() {
     return parseJson(await fetch("/api/risk/alerts"));
   },
+  async overdueAlerts() {
+    return parseJson(await fetch("/api/risk/alerts/overdue"));
+  },
+  async loadTimeoutFixture() {
+    return parseJson(
+      await fetch("/api/fixtures/risk_alerts/load", {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ key: "timeout_alert" }),
+      })
+    );
+  },
   async dismissAlert(id) {
     return parseJson(await fetch(`/api/risk/alerts/${id}/dismiss`, { method: "POST" }));
   },

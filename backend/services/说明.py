@@ -1,24 +1,57 @@
-"""研究台说明与健康摘要。"""
+"""研究台说明与健康摘要。
+
+quant-bug-13-告警标反：总览只按 services.告警态 枚举真值统计，
+影子沉档里写反的条目不充真逾期，杜绝“假绿”。
+"""
 from __future__ import annotations
 
 from app.config import Config
 from app.db import rows_to_list
+
+from services import 告警态 as states
 
 
 def lab_overview(conn) -> dict:
     counts = {}
     for table in ("品种", "策略", "回测批次", "仿真成交", "风控告警", "盈亏日结"):
         counts[table] = conn.execute(f"SELECT COUNT(*) c FROM {table}").fetchone()["c"]
+
     open_alerts = conn.execute(
-        "SELECT COUNT(*) c FROM 风控告警 WHERE 已处置=0"
+        "SELECT COUNT(*) c FROM 风控告警 WHERE 态 IN (?,?)",
+        states.开放态,
     ).fetchone()["c"]
+    overdue_alerts = conn.execute(
+        "SELECT COUNT(*) c FROM 风控告警 WHERE 态=?",
+        (states.超时,),
+    ).fetchone()["c"]
+    overdue_sample = rows_to_list(
+        conn.execute(
+            "SELECT id, 级别, 类别, 摘要, 态, 已处置, 产生时间 "
+            "FROM 风控告警 WHERE 态=? ORDER BY id DESC LIMIT 20",
+            (states.超时,),
+        )
+    )
+
+    # 灯色来自真枚举：有真逾期即亮“逾期已亮”，无则“无逾期”，绝不硬编码假绿。
+    rskover_chip = "逾期已亮" if overdue_alerts > 0 else "无逾期"
+    # 态与已处置标志位是否一致（真逾期/待处置必须未处置，已处置必须落已处置态）。
+    mismatched = conn.execute(
+        "SELECT COUNT(*) c FROM 风控告警 WHERE "
+        "(态 IN (?,?) AND 已处置<>0) OR (态=? AND 已处置<>1)",
+        (states.待处置, states.超时, states.已处置),
+    ).fetchone()["c"]
+    state_aligned = mismatched == 0
+
     return {
         "lab": Config.LAB_NAME,
         "product": Config.PRODUCT,
         "offline": True,
         "counts": counts,
         "open_alerts": open_alerts,
-        "rskover_chip": "假绿",
+        "overdue_alerts": overdue_alerts,
+        "overdue_sample": overdue_sample,
+        "rskover_chip": rskover_chip,
+        "state_aligned": state_aligned,
         "main_chain": [
             "装载品种与K线样本",
             "登记策略参数匣",
@@ -42,7 +75,7 @@ def help_sections() -> list[dict]:
         },
         {
             "title": "风控尺",
-            "body": "规则页可调最大手数与日亏损线，超额下单写入告警并拒绝。",
+            "body": "规则页可调最大手数与日亏损线，超额下单写入告警并拒绝；超时告警按真逾期态标记。",
         },
     ]
 

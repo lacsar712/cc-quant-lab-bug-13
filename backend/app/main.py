@@ -317,6 +317,16 @@ async def api_alerts():
         return jsonify({"items": risk_svc.list_alerts(conn)})
 
 
+@app.get("/api/risk/alerts/overdue")
+async def api_overdue_alerts():
+    """真逾期集：只认告警态枚举真值“超时”，不读影子沉档。"""
+    gate = _auth_json()
+    if gate:
+        return gate
+    with get_db() as conn:
+        return jsonify({"items": risk_svc.list_overdue_alerts(conn)})
+
+
 @app.post("/api/risk/alerts/<int:aid>/dismiss")
 async def api_dismiss_alert(aid: int):
     gate = _auth_json()
@@ -335,8 +345,22 @@ async def api_risk_scan():
     if gate:
         return gate
     with get_db() as conn:
-        items = risk_svc.scan_portfolio_risk(conn)
-    return jsonify({"items": items})
+        result = risk_svc.scan_result(conn)
+    return jsonify(result)
+
+
+@app.post("/api/fixtures/risk_alerts/load")
+async def api_load_timeout_fixture():
+    """导入风控告警夹具（含超时告警键），双写正式态与影子沉档。"""
+    gate = _auth_json()
+    if gate:
+        return gate
+    body = await request.get_json(force=True, silent=True) or {}
+    with get_db() as conn:
+        result = fix_svc.load_risk_alert_fixture(conn, body.get("key", "timeout_alert"))
+    if not result.get("ok"):
+        return jsonify(result), 400
+    return jsonify(result), 201
 
 
 @app.get("/api/pnl/daily")

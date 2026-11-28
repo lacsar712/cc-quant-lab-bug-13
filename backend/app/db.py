@@ -109,8 +109,19 @@ CREATE TABLE IF NOT EXISTS 风控告警 (
     类别 TEXT NOT NULL,
     摘要 TEXT NOT NULL,
     详情 TEXT,
+    态 TEXT NOT NULL DEFAULT '待处置',
+    处置期限 TEXT,
     已处置 INTEGER NOT NULL DEFAULT 0,
     产生时间 TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS 告警影子沉档 (
+    告警_id INTEGER PRIMARY KEY,
+    正式态 TEXT NOT NULL,
+    影子态 TEXT NOT NULL,
+    标反 INTEGER NOT NULL DEFAULT 0,
+    更新时间 TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (告警_id) REFERENCES 风控告警(id)
 );
 
 CREATE TABLE IF NOT EXISTS 盈亏日结 (
@@ -155,9 +166,35 @@ def get_db(db_path: str | None = None):
         conn.close()
 
 
+def _migrate(conn) -> None:
+    """对既有库补 quant-bug-13 告警态列与影子沉档表（幂等）。"""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(风控告警)").fetchall()}
+    if "态" not in cols:
+        conn.execute("ALTER TABLE 风控告警 ADD COLUMN 态 TEXT NOT NULL DEFAULT '待处置'")
+    if "处置期限" not in cols:
+        conn.execute("ALTER TABLE 风控告警 ADD COLUMN 处置期限 TEXT")
+    # 既有未处置告警默认即“待处置”，已处置的回填真枚举，避免态/标志位背离。
+    conn.execute(
+        "UPDATE 风控告警 SET 态=? WHERE 已处置=1 AND 态 IS '待处置'",
+        ("已处置",),
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS 告警影子沉档 (
+            告警_id INTEGER PRIMARY KEY,
+            正式态 TEXT NOT NULL,
+            影子态 TEXT NOT NULL,
+            标反 INTEGER NOT NULL DEFAULT 0,
+            更新时间 TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (告警_id) REFERENCES 风控告警(id)
+        )"""
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_alert_state ON 风控告警(态)")
+
+
 def init_db(db_path: str | None = None) -> None:
     with get_db(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate(conn)
 
 
 def row_to_dict(row: sqlite3.Row | None):

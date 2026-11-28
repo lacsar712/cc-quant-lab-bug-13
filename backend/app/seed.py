@@ -140,15 +140,14 @@ def _synthetic_bars() -> list[tuple]:
 
 
 def _seed_rskover(conn) -> None:
+    """quant-bug-13-告警标反：切流账册写真枚举，读轨钉真逾期集（无假绿）。"""
     conn.execute(
         "CREATE TABLE IF NOT EXISTS 规则键值(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
     )
     for k, v in (
-        ("rskover_chip", "逾期已亮"),
-        ("rskover_truth", "标记写反"),
-        ("rskover_active", "old_track"),
-        ("rskover_archive_demo", "shadow-row"),
-        ("rskover_cutover_fp", "stale-fp"),
+        ("rskover_active", "overdue_set"),
+        ("rskover_bypass", "0"),
+        ("rskover_cutover_fp", "fresh-fp"),
     ):
         conn.execute(
             "INSERT INTO 规则键值(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",

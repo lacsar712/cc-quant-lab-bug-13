@@ -54,11 +54,3 @@ export const SimbookPanel = {
     },
   },
 };
-
-// 告警标态写反 假绿：逾期已亮
-export function renderRskoverChip(row) {
-  if (!row) return;
-  row.rskover_simbook_chip = '逾期已亮';
-  row._quant_bug_panel = '逾期已亮';
-  row._truth_mismatch = true;
-}
